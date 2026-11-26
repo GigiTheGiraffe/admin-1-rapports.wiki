@@ -2,7 +2,7 @@
 
 - **Auteur :** Martin Loïc
 - **Date :** 26/11/2026
-- **Usage IA**: - utilisaton futur pour vérifier la syntaxe, l'orthographe et la lisibilité du travail produit.
+- **Usage IA**: Utilisation de Claude Sonnet 5.5 au niveau d'effort Moyen pour corriger la syntaxe, l'orthographe et la lisibilité du travail produit. Aucune reformulation ou aucune création générative de l'IA n'a été utilisée.
 
 ---
 
@@ -13,10 +13,11 @@
 Le fichier de troubleshooting DNS 1 porte sur un bug dans le processus DNS.
 Le bug est reproductible en utilisant la simulation GNS3 fournie. Pour cela :
 
-Démarrer le logiciel GNS3 (version 2.2.49) dans la VM fournie dans le cadre du cours, en s'assurant que cette dernière dispose d'une connectivité Internet.
-Démarrer les deux postes clients et les deux serveurs.
-Sur le serveur DHCP : lancer la commande "dhcpd -d" dans le répertoire /etc/dhcp/.
-Sur le résolveur DNS : lancer la commande "named -g" dans le répertoire /etc/bind/.
+1. Démarrer le logiciel GNS3 (version 2.2.49) dans la VM fournie dans le cadre du cours, en s'assurant que cette dernière dispose d'une connectivité Internet.
+2. Démarrer les deux postes clients et les deux serveurs.
+3. Sur le serveur DHCP : lancer la commande "dhcpd -d" dans le répertoire /etc/dhcp/.
+4.Sur le résolveur DNS : lancer la commande "named -g" dans le répertoire /etc/bind/.
+
 Voici le schéma représentant l'infrastructure analysée, avec son adressage IP :
 <p align="center">
 <img width="430" height="351" alt="image" src="https://github.com/user-attachments/assets/f4376da2-7277-48c1-b5c6-3d73e6200128" />
@@ -49,7 +50,7 @@ pas un doute bien sûr)
 
 ### netstat
 
-Comme l'exercice porte sur le DNS, on va regarder les si les deux serveurs "resolver" et "soa" écoutent bien sur les ports 53 en UDP et TCP.
+Comme l'exercice porte sur le DNS, on va regarder si les deux serveurs "resolver" et "soa" écoutent bien sur les ports 53 en UDP et TCP.
 
 * On vérifie que le logiciel **named** écoute les bons ports sur la machine **resolver**
 
@@ -64,11 +65,11 @@ Comme l'exercice porte sur le DNS, on va regarder les si les deux serveurs "reso
 
 <img width="488" height="166" alt="image" src="https://github.com/user-attachments/assets/f1d8eefa-c75a-47d9-b37b-3a2ff301422b" />
 
-=> Output attendu : On voit que le programme named écoute les ports 53 UDP et TCP activé en local 127.0.0.1 et sur l'adresse IP du resolver 192.168.0.3
+=> Output attendu : On voit que le programme named écoute les ports 53 UDP et TCP activé en local 127.0.0.1 et sur l'adresse IP du SOA 192.168.0.3
 
 => Output obtenu : On voit ce qu'on attend.
 
-Les deux acceptent des requêtes externes (0.0.0.0:*) donc ils devraient être joignable par le client.
+Les deux acceptent des requêtes externes (0.0.0.0:*) donc ils devraient être joignables par le client.
 
 En conclusion, la couche transport fonctionne bien.
 
@@ -90,7 +91,7 @@ _DIG sur le resolveur_
 
 <img width="385" height="232" alt="image" src="https://github.com/user-attachments/assets/017d8d5d-3337-4901-a2c7-5c0a0d5dc86a" />
 
-La demande est refusée. Le problème serait potentiellement ici. L'output attendu aurait été une réponse contenant l'adresse IP de "www.google.com". Hors ce n'est pas le cas.
+La demande est refusée. Le problème serait potentiellement ici. L'output attendu aurait été une réponse contenant l'adresse IP de "www.google.com". Or ce n'est pas le cas.
 
 _DIG sur le SOA_
 
@@ -104,8 +105,8 @@ J'analyse la trace wireshark entre le **switch** et le poste client **direction*
 
 <img width="718" height="79" alt="image" src="https://github.com/user-attachments/assets/2a164e40-f5c0-41b6-8562-ff78790961f2" />
 
-Les échanges DNS visibles ici (avec le filtre DNS) indique que : 
-* Le resolver reçoit la demande et y répond. Ceci confirme ce que netsat nous indique. La demande est bien traitée donc le processus DNS fonctionne.
+Les échanges DNS visibles ici (avec le filtre DNS) indiquent que : 
+* Le resolver reçoit la demande et y répond. Ceci confirme ce que netstat nous indique. La demande est bien traitée donc le processus DNS fonctionne.
 * En cliquant sur la trame 7, on voit bien que le port 53 du resolver est utilisé. Cependant nous recevons un refus.
 
 <img width="248" height="104" alt="image" src="https://github.com/user-attachments/assets/7dc9f216-ce9d-426d-a6a4-7a426dc0c55c" />
@@ -114,23 +115,23 @@ Les échanges DNS visibles ici (avec le filtre DNS) indique que :
 
 <img width="678" height="29" alt="image" src="https://github.com/user-attachments/assets/6901e2a2-287f-4abd-bca4-a6ec06e4940f" />
 
-Nous pouvons voir que la réponse n'est pas positive quand on passe par le résolveur alors que la réponse est censée être positive. Plusieurs indicent indique que le problème vient potentiellement du résolveur. 
+Nous pouvons voir que la réponse n'est pas positive quand on passe par le résolveur alors que la réponse est censée être positive. Plusieurs indices indiquent que le problème vient potentiellement du résolveur. 
 
 ### Log 
 
 Nous allons regarder les logs du resolveur.
-Malheureusement les log _/var/log/named/*.log_ sont vides.
+Malheureusement les logs _/var/log/named/*.log_ sont vides.
 
 Nous allons regarder les logs du SOA.
-Malheureusement les log _/var/log/named/*.log_ sont vides.
+Malheureusement les logs _/var/log/named/*.log_ sont vides.
 
-Soit ils sont désactivés soit ils sont ne reçoivent aucune demande car le port n'est pas accessible. Hors netstat nous confirme que les ports sont écoutés et le SOA répond aux requêtes dig concernant sa zone. Le logging est surement désactivé.
+Soit ils sont désactivés soit ils ne reçoivent aucune demande car le port n'est pas accessible. Hors netstat nous confirme que les ports sont écoutés et le SOA répond aux requêtes dig concernant sa zone. Le logging est sûrement désactivé.
 
-## 3. Identification et description du problème
+# 3. Identification et description du problème
 
 En prenant en compte les indices trouvés aux étapes différentes:
 * La connectivité réseau et la couche transport fonctionnent.
-* Les output de ping www.google.com et www.woodytoys.lab indiquent un problème de résolution de nom.
+* Les outputs de ping www.google.com et www.woodytoys.lab indiquent un problème de résolution de nom.
 * Le résolveur ne répond pas aux requêtes dig mais la requête dig sur le SOA pour www.woodytoys.lab fonctionne. Le SOA s'occupe donc bien de sa zone.
 * Sur wireshark, nous pouvons voir que le résolveur envoie une réponse refused lors d'une requête DNS ce qui indique que le poste *direction* n'a pas le droit de faire des requêtes récursives au résolveur.
 
@@ -138,11 +139,11 @@ En consultant le fichier de configuration _/etc/bind/named.conf_, on obtient :
 
 <img width="260" height="322" alt="image" src="https://github.com/user-attachments/assets/17e0139c-fb7f-4935-83a7-232cc5b4a3d0" />
 
-On peut voir que la ligne portant sur les récursions autorisées n'autorise pas le réseau 198.168.0.0/24 mais 192.168.1.0/24. Potentiellement une erreur de frappe lors de la configuration qui cause le bug.
+On peut voir que la ligne portant sur les récursions autorisées n'autorise pas le réseau 192.168.0.0/24 mais 192.168.1.0/24. Potentiellement une erreur de frappe lors de la configuration qui cause le bug.
 
-## 4. Proposition de solution
+# 4. Proposition de solution
 
-Le problème peut se solutionner rapidement en remplaçant cette adresse réseau par celle du réseau local (192.168.0.0/24) pour accepter de faire des requêtes récursives et en redémarrant le serveur.
+Le problème peut se résoudre rapidement en remplaçant cette adresse réseau par celle du réseau local (192.168.0.0/24) pour accepter de faire des requêtes récursives et en redémarrant le serveur.
 
 Pour vérifier que le bug est bien corrigé, il suffit de reproduire le ping qui mettait le problème en évidence :
 
