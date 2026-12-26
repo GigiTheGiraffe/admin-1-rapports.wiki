@@ -15,8 +15,8 @@ Le bug est reproductible en utilisant la simulation GNS3 fournie. Pour cela :
 
 1. Démarrer le logiciel GNS3 (version 2.2.49) dans la VM fournie dans le cadre du cours, en s'assurant que cette dernière dispose d'une connectivité Internet.
 2. Démarrer les deux postes clients et les deux serveurs.
-3. Sur le serveur DHCP : lancer la commande "dhcpd -d" dans le répertoire /etc/dhcp/.
-4.Sur le résolveur DNS : lancer la commande "named -g" dans le répertoire /etc/bind/.
+3. Sur le serveur DHCP : lancer la commande "dhcpd -d".
+4. Sur le résolveur DNS et le SOA : lancer la commande "named -g".
 
 Voici le schéma représentant l'infrastructure analysée, avec son adressage IP :
 <p align="center">
@@ -119,13 +119,23 @@ Nous pouvons voir que la réponse n'est pas positive quand on passe par le réso
 
 ### Log 
 
-Nous allons regarder les logs du resolveur.
+Nous allons regarder les fichiers de logs du resolveur.
 Malheureusement les logs _/var/log/named/*.log_ sont vides.
 
-Nous allons regarder les logs du SOA.
+Nous allons regarder les fichiers de logs du SOA.
 Malheureusement les logs _/var/log/named/*.log_ sont vides.
 
-Soit ils sont désactivés soit ils ne reçoivent aucune demande car le port n'est pas accessible. Hors netstat nous confirme que les ports sont écoutés et le SOA répond aux requêtes dig concernant sa zone. Le logging est sûrement désactivé.
+Soit ils sont désactivés soit ils ne reçoivent aucune demande car le port n'est pas accessible. Or netstat nous confirme que les ports sont écoutés et le SOA répond aux requêtes dig concernant sa zone. Le logging est sûrement désactivé.
+
+Cependant, les logs sont affichés en avant plan même s'ils ne sont pas enregistrés.
+Je m'attends à voir la demande DNS dans les logs du resolveur et du SOA, dans cet ordre.
+Au niveau du résolveur, une nouvelle ligne apparait qui montre que la demande est refusée avec la cause _denied (allow-query-cache did not match)_ : 
+
+`
+client @0x73b9a41afe58 192.168.0.11#48065 (www.woodytoys.lab.woodytoys.lab): query (cache) 'www.woodytoys.lab.woodytoys.lab/AAAA/IN' denied (allow-query-cache did not match)
+`
+
+Au niveau du SOA, rien n'apparait, ce qui est logique car le resolveur n'a pas fait de requête itérative suite à la requête récursive reçue car elle a été refusée. 
 
 # 3. Identification et description du problème
 
@@ -134,6 +144,7 @@ En prenant en compte les indices trouvés aux étapes différentes:
 * Les outputs de ping www.google.com et www.woodytoys.lab indiquent un problème de résolution de nom.
 * Le résolveur ne répond pas aux requêtes dig mais la requête dig sur le SOA pour www.woodytoys.lab fonctionne. Le SOA s'occupe donc bien de sa zone.
 * Sur wireshark, nous pouvons voir que le résolveur envoie une réponse refused lors d'une requête DNS ce qui indique que le poste *direction* n'a pas le droit de faire des requêtes récursives au résolveur.
+* L'erreur dans les logs du résolveur montre qu'il pourrait y avoir une erreur au niveau de la définition des adresses IP autorisées à faire des requêtes récursives.
 
 En consultant le fichier de configuration _/etc/bind/named.conf_, on obtient : 
 
